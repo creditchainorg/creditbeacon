@@ -846,6 +846,8 @@ fn run<E: EthSpec>(
             executor.clone().spawn(
                 async move {
                     if let Err(e) = ProductionBeaconNode::new(context.clone(), config).await {
+                        // The async logger can be dropped before startup errors are flushed.
+                        eprintln!("Beacon node startup failed: {e:?}");
                         crit!(reason = ?e, "Failed to start beacon node");
                         // Ignore the error since it always occurs during normal operation when
                         // shutting down.
