@@ -49,7 +49,7 @@ use types::{
     PartialDataColumn, PartialDataColumnHeader, Slot, SubnetId,
     consts::altair::SYNC_COMMITTEE_SUBNET_COUNT,
 };
-use utils::{Context as ServiceContext, build_transport, strip_peer_id};
+use utils::{Context as ServiceContext, strip_peer_id};
 
 pub mod api_types;
 mod gossip_cache;
@@ -474,10 +474,19 @@ impl<E: EthSpec> Network<E> {
         };
 
         // Set up the transport - tcp/quic with noise and yamux (mplex optional)
-        let transport = build_transport(
+        // Numeric loopback labs need no system resolver. Keep DNS on for all other profiles.
+        let numeric_only = config.disable_discovery
+            && config
+                .listen_addresses
+                .v4()
+                .is_some_and(|a| a.addr.is_loopback())
+            && config.listen_addresses.v6().is_none()
+            && std::env::var("CREDITBEACON_LOOPBACK_IP_ONLY").as_deref() == Ok("1");
+        let transport = utils::transport_with_dns(
             local_keypair.clone(),
             !config.disable_quic_support,
             config.enable_mplex,
+            !numeric_only,
         )
         .map_err(|e| format!("Failed to build transport: {:?}", e))?;
 

@@ -40,6 +40,15 @@ pub fn build_transport(
     quic_support: bool,
     enable_mplex: bool,
 ) -> std::io::Result<BoxedTransport> {
+    transport_with_dns(local_private_key, quic_support, enable_mplex, true)
+}
+
+pub(super) fn transport_with_dns(
+    local_private_key: Keypair,
+    quic_support: bool,
+    enable_mplex: bool,
+    resolve_names: bool,
+) -> std::io::Result<BoxedTransport> {
     // yamux config
     let yamux_config = yamux::Config::default();
 
@@ -82,6 +91,10 @@ pub fn build_transport(
     } else {
         tcp.boxed()
     };
+
+    if !resolve_names {
+        return Ok(transport);
+    }
 
     // Enables DNS over the transport.
     let transport = libp2p::dns::tokio::Transport::system(transport)?.boxed();
