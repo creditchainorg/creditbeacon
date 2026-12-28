@@ -800,17 +800,18 @@ where
             return Ok(());
         }
 
-        let head_root = if system_time_current_slot == self.fc_store.get_current_slot() {
-            // Fork choice has already run for the current slot, so we can safely use the cached
-            // head without recomputing it.
+        // Lookahead can advance fork choice before the wall clock ticks. An importer
+        // may also have sampled the clock before waiting for the fork choice lock.
+        let store_slot = self.fc_store.get_current_slot();
+        let import_slot = store_slot.max(system_time_current_slot);
+        let head_root = if system_time_current_slot == store_slot {
             self.cached_fork_choice_view().head_block_root
         } else {
-            // Fork choice hasn't run for the current slot yet: run it, updating the fork choice
-            // store's current slot in the process.
-            self.get_head(system_time_current_slot, spec)?.0
+            // Recompute on either mismatch, keeping fork choice time monotonic.
+            self.get_head(import_slot, spec)?.0
         };
         let current_slot = self.fc_store.get_current_slot();
-        debug_assert_eq!(current_slot, system_time_current_slot);
+        debug_assert_eq!(current_slot, import_slot);
 
         // Parent block must be known.
         let parent_block = self
